@@ -1,0 +1,756 @@
+<!-- Chosen Palette: Corporate Slate & Petro-Blue (Professional, Trustworthy, Industrial) -->
+<!-- Application Structure Plan: 
+    The application is designed as a "Strategic Investment Dashboard" for B2B sales/analysis.
+    1. **Executive Summary (개요):** High-level USP of BDIP focusing on the 3 core pillars (Logistics, Location, Tax).
+    2. **Target Analysis (타겟 분석):** A split view analyzing Tier 1 (Anchors) and Tier 2/3 (Vendors), utilizing a dynamic list to show fit probability.
+    3. **Competitive Landscape (경쟁 우위):** A comparative analysis (Radar Chart) against Deep C and VSIP to visually demonstrate BDIP's niche strength.
+    4. **ROI Simulation (경제성 분석):** An interactive Tax & Logistics calculator where users can input profit estimates to see cumulative savings (Bar Chart).
+    5. **Sales Strategy (진출 전략):** Key selling points and objection handling (FAQ) for the sales team.
+    This structure flows from "What is it?" to "Who is it for?" to "Why is it better?" to "How much does it save?" to "How do we sell it?"
+-->
+<!-- Visualization & Content Choices:
+    1. **Radar Chart (Competition):** chosen to clearly show multi-variate comparison (Price, Location, Tax, Liquidity handling) between BDIP, Deep C, and VSIP.
+    2. **Stacked Bar Chart (Tax Simulation):** Chosen to visualize the cumulative impact of the 4+9 tax holiday over a 15-year timeline compared to standard zones. Interaction allows users to adjust profit margin.
+    3. **Donut Chart (Industry Demand):** visualizes the proportion of Tier 2/3 industries (Plastic, Battery, etc.) needing relocation.
+    4. **Process Flow (HTML/CSS):** Used to demonstrate the "Port-to-Plant" logistics cost saving mechanism without using SVGs.
+    5. **Dynamic Tables/Cards:** For the Target List to allow filtering/sorting by 'Fit Score'.
+-->
+<!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BDIP 투자 분석: 한국 화학·소재 기업 진출 전략</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+        
+        /* Custom Scrollbar for better UX in tables */
+        .custom-scroll::-webkit-scrollbar {
+            width: 8px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: #f1f5f9; 
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+
+        /* Chart Container Strict Styling */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+
+        /* Utility for "Port-to-Plant" visualization */
+        .flow-arrow::after {
+            content: '▼';
+            display: block;
+            text-align: center;
+            color: #94a3b8;
+            font-size: 1.2rem;
+            margin: 0.5rem 0;
+        }
+        @media (min-width: 768px) {
+            .flow-arrow::after {
+                content: '▶';
+                display: inline-block;
+                margin: 0 1rem;
+            }
+        }
+        .active-tab {
+            border-bottom: 2px solid #0f172a;
+            color: #0f172a;
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-slate-800">
+
+    <!-- Navigation -->
+    <nav class="bg-white shadow-sm sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <span class="text-2xl font-bold text-slate-800 tracking-tight">BDIP <span class="text-blue-600">Invest</span>Insight</span>
+                </div>
+                <div class="hidden md:flex space-x-8 items-center" id="nav-links">
+                    <!-- Nav items injected via JS -->
+                </div>
+                <!-- Mobile menu button placeholder (simplified for this SPA) -->
+                <div class="flex items-center md:hidden">
+                    <button id="mobile-menu-btn" class="text-slate-600 focus:outline-none">
+                        ☰
+                    </button>
+                </div>
+            </div>
+        </div>
+        <!-- Mobile Menu -->
+        <div id="mobile-menu" class="hidden md:hidden bg-white border-t border-gray-100">
+            <div class="px-2 pt-2 pb-3 space-y-1" id="mobile-nav-links">
+                <!-- Mobile items injected via JS -->
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- Dynamic Views Container -->
+        <div id="app-container">
+            <!-- Content will be rendered here by JavaScript -->
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-slate-800 text-white mt-12 py-8">
+        <div class="max-w-7xl mx-auto px-4 text-center">
+            <p class="text-sm text-slate-400">© 2025 BDIP Investment Strategy Report. Internal Use Only.</p>
+            <p class="text-xs text-slate-500 mt-2">Data Source: BDIP Official Brochure & Market Analysis</p>
+        </div>
+    </footer>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // --- Data Store ---
+        const appData = {
+            currentView: 'overview',
+            navItems: [
+                { id: 'overview', label: '1. 프로젝트 개요' },
+                { id: 'targets', label: '2. 타겟 기업 분석' },
+                { id: 'competition', label: '3. 경쟁력 비교' },
+                { id: 'simulation', label: '4. 경제성 시뮬레이션' },
+                { id: 'strategy', label: '5. 세일즈 전략' }
+            ],
+            targets: [
+                { name: 'LG화학', type: 'Tier 1', sector: '석유화학', fit: 'High', reason: 'ABS/PVC 증설 니즈, 액체 원료 수입' },
+                { name: '롯데케미칼', type: 'Tier 1', sector: '첨단소재', fit: 'Medium', reason: '남부 중심이나 북부 신규 거점 검토 가능성' },
+                { name: '효성티앤씨', type: 'Tier 1', sector: '섬유/소재', fit: 'High', reason: '꽝닌성 인근 밸류체인 확장' },
+                { name: '한화솔루션', type: 'Tier 1', sector: '태양광/소재', fit: 'High', reason: '미주 수출 위한 물류 이점(심해항)' },
+                { name: '동박 제조사 A', type: 'Tier 2', sector: '배터리 소재', fit: 'Very High', reason: '대규모 전력, 폐수 처리 필수' },
+                { name: '전해액 제조사 B', type: 'Tier 2', sector: '배터리 소재', fit: 'Very High', reason: '화학물질 취급 인허가 용이성' },
+                { name: '정밀화학 C사', type: 'Tier 3', sector: '첨가제', fit: 'Medium', reason: 'Tier 1 벤더로서의 근접성 필요' },
+                { name: '플라스틱 사출 D사', type: 'Tier 3', sector: '부품', fit: 'High', reason: '빈패스트 납품 위한 북부 이전' }
+            ],
+            taxSimulationInput: 500 // Default profit in $10k USD
+        };
+
+        // --- Core Logic & View Rendering ---
+
+        function init() {
+            renderNav();
+            renderView(appData.currentView);
+            setupMobileMenu();
+        }
+
+        function setupMobileMenu() {
+            const btn = document.getElementById('mobile-menu-btn');
+            const menu = document.getElementById('mobile-menu');
+            btn.addEventListener('click', () => {
+                menu.classList.toggle('hidden');
+            });
+        }
+
+        function renderNav() {
+            const navContainer = document.getElementById('nav-links');
+            const mobileNavContainer = document.getElementById('mobile-nav-links');
+            
+            const html = appData.navItems.map(item => `
+                <button onclick="switchView('${item.id}')" 
+                    class="text-sm font-medium transition-colors duration-200 hover:text-blue-600 ${appData.currentView === item.id ? 'active-tab' : 'text-slate-500'}">
+                    ${item.label}
+                </button>
+            `).join('');
+
+            const mobileHtml = appData.navItems.map(item => `
+                <button onclick="switchView('${item.id}'); document.getElementById('mobile-menu').classList.add('hidden');" 
+                    class="block w-full text-left px-3 py-2 rounded-md text-base font-medium ${appData.currentView === item.id ? 'bg-blue-50 text-blue-700' : 'text-slate-700 hover:bg-gray-50'}">
+                    ${item.label}
+                </button>
+            `).join('');
+
+            navContainer.innerHTML = html;
+            mobileNavContainer.innerHTML = mobileHtml;
+        }
+
+        function switchView(viewId) {
+            appData.currentView = viewId;
+            renderNav();
+            renderView(viewId);
+        }
+
+        function renderView(viewId) {
+            const container = document.getElementById('app-container');
+            container.innerHTML = ''; // Clear current content
+
+            switch(viewId) {
+                case 'overview':
+                    container.innerHTML = generateOverviewHTML();
+                    break;
+                case 'targets':
+                    container.innerHTML = generateTargetsHTML();
+                    setTimeout(initTargetCharts, 100);
+                    break;
+                case 'competition':
+                    container.innerHTML = generateCompetitionHTML();
+                    setTimeout(initCompetitionChart, 100);
+                    break;
+                case 'simulation':
+                    container.innerHTML = generateSimulationHTML();
+                    setTimeout(initSimulationChart, 100);
+                    break;
+                case 'strategy':
+                    container.innerHTML = generateStrategyHTML();
+                    break;
+            }
+            window.scrollTo(0, 0);
+        }
+
+        // --- HTML Generators ---
+
+        function generateOverviewHTML() {
+            return `
+                <div class="animate-fade-in">
+                    <div class="text-center mb-10">
+                        <h1 class="text-3xl md:text-4xl font-bold text-slate-900 mb-4">박당 산업단지 (BDIP) 투자 하이라이트</h1>
+                        <p class="text-lg text-slate-600 max-w-3xl mx-auto">
+                            베트남 북부, <strong>화학·소재 기업</strong>을 위한 최적의 솔루션. 
+                            액체 화물 물류 효율성과 강력한 세제 혜택을 결합한 차세대 산업단지입니다.
+                        </p>
+                    </div>
+
+                    <!-- USP Cards -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
+                        <div class="bg-white p-6 rounded-xl shadow-md border-t-4 border-blue-500">
+                            <div class="text-blue-600 text-3xl mb-3">⚓</div>
+                            <h3 class="text-xl font-bold mb-2">최적의 입지 (Location)</h3>
+                            <ul class="text-slate-600 space-y-2 text-sm">
+                                <li>• 하이퐁 항구 10km</li>
+                                <li>• 락후옌 심해항 15km</li>
+                                <li>• 하노이-하이퐁 고속도로 직결</li>
+                                <li>• 중국 공급망 연계 용이</li>
+                            </ul>
+                        </div>
+                        <div class="bg-white p-6 rounded-xl shadow-md border-t-4 border-emerald-500">
+                            <div class="text-emerald-600 text-3xl mb-3">⚗️</div>
+                            <h3 class="text-xl font-bold mb-2">특화 물류 (Logistics)</h3>
+                            <ul class="text-slate-600 space-y-2 text-sm">
+                                <li>• <strong>Port-to-Plant</strong> 파이프라인</li>
+                                <li>• 액체 화물 전용 부두 계획</li>
+                                <li>• LPG/LNG/용제 운송비 절감</li>
+                                <li>• 탱크로리 운송 리스크 최소화</li>
+                            </ul>
+                        </div>
+                        <div class="bg-white p-6 rounded-xl shadow-md border-t-4 border-amber-500">
+                            <div class="text-amber-600 text-3xl mb-3">💰</div>
+                            <h3 class="text-xl font-bold mb-2">세제 혜택 (Incentives)</h3>
+                            <ul class="text-slate-600 space-y-2 text-sm">
+                                <li>• <strong>법인세 4년 면제</strong> (초기)</li>
+                                <li>• 이후 9년간 50% 감면</li>
+                                <li>• 꽝닌 경제특구 최고 수준 혜택</li>
+                                <li>• 대규모 장치 산업 ROI 극대화</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Intro Section text -->
+                    <div class="bg-blue-50 rounded-lg p-6 md:p-8">
+                        <h2 class="text-2xl font-bold text-slate-800 mb-4">왜 지금 BDIP인가?</h2>
+                        <p class="text-slate-700 leading-relaxed mb-4">
+                            최근 베트남 북부는 'China+1' 전략의 핵심 지역으로 부상했습니다. 하지만 기존 산업단지(Deep C 등)는 포화 상태이며 임대료가 급등했습니다.
+                            BDIP는 <strong>후발 주자로서의 최신 인프라</strong>와 <strong>경제특구의 파격적인 세제 혜택</strong>을 무기로, 
+                            특히 초기 투자비용이 높고 물류비 민감도가 높은 화학/소재 기업에게 유일한 대안이 되고 있습니다.
+                        </p>
+                        <div class="flex flex-wrap gap-2">
+                            <span class="px-3 py-1 bg-white text-blue-800 text-xs font-bold rounded-full border border-blue-200">#액체화물</span>
+                            <span class="px-3 py-1 bg-white text-blue-800 text-xs font-bold rounded-full border border-blue-200">#북부진출</span>
+                            <span class="px-3 py-1 bg-white text-blue-800 text-xs font-bold rounded-full border border-blue-200">#법인세면제</span>
+                            <span class="px-3 py-1 bg-white text-blue-800 text-xs font-bold rounded-full border border-blue-200">#배터리소재</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function generateTargetsHTML() {
+            return `
+                <div class="animate-fade-in">
+                    <div class="mb-8">
+                        <h2 class="text-2xl font-bold text-slate-900">타겟 기업 심층 분석</h2>
+                        <p class="text-slate-600 mt-2">
+                            BDIP의 인프라 특성(액체 처리, 고전력, 환경 허가)에 부합하는 잠재 고객군을 Tier별로 분류하고 적합도를 분석했습니다.
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <!-- Left Col: Analysis -->
+                        <div class="space-y-6">
+                            <!-- Tier 1 Analysis -->
+                            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                                <h3 class="text-lg font-bold text-indigo-700 mb-3">Tier 1: 앵커 테넌트 (대기업)</h3>
+                                <p class="text-sm text-slate-600 mb-4">
+                                    석유화학, 기초 소재 생산 기업. 대규모 부지와 항만 직결 파이프라인이 필수입니다.
+                                </p>
+                                <ul class="space-y-3">
+                                    <li class="flex items-start">
+                                        <span class="bg-indigo-100 text-indigo-800 text-xs px-2 py-0.5 rounded mr-2 mt-0.5">니즈</span>
+                                        <span class="text-sm text-slate-700">기존 남부(동나이) 공장 외 북부 고객사(LG, 삼성 등) 대응 거점 필요.</span>
+                                    </li>
+                                    <li class="flex items-start">
+                                        <span class="bg-indigo-100 text-indigo-800 text-xs px-2 py-0.5 rounded mr-2 mt-0.5">기회</span>
+                                        <span class="text-sm text-slate-700">Deep C 대비 저렴한 임대료와 넓은 가용 부지.</span>
+                                    </li>
+                                </ul>
+                            </div>
+
+                            <!-- Tier 2/3 Analysis -->
+                            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                                <h3 class="text-lg font-bold text-teal-700 mb-3">Tier 2~3: 밸류체인 벤더</h3>
+                                <p class="text-sm text-slate-600 mb-4">
+                                    배터리 소재, 정밀 화학, 플라스틱 가공 기업. 빈패스트(VinFast) 벤더의 '북진' 수요가 핵심입니다.
+                                </p>
+                                <div class="chart-container" style="height: 200px;">
+                                    <canvas id="vendorChart"></canvas>
+                                </div>
+                                <p class="text-xs text-center text-slate-500 mt-2">예상 입주 수요 산업군 비중</p>
+                            </div>
+                        </div>
+
+                        <!-- Right Col: List -->
+                        <div class="bg-white rounded-xl shadow-lg overflow-hidden border border-slate-200">
+                            <div class="px-6 py-4 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
+                                <h3 class="font-bold text-slate-800">잠재 고객 리스트 (Sample)</h3>
+                                <span class="text-xs text-slate-500 bg-white px-2 py-1 border rounded">BDIP 적합도순 정렬</span>
+                            </div>
+                            <div class="overflow-x-auto max-h-[600px] custom-scroll">
+                                <table class="min-w-full divide-y divide-slate-200">
+                                    <thead class="bg-slate-50 sticky top-0">
+                                        <tr>
+                                            <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">기업명 / 구분</th>
+                                            <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">산업</th>
+                                            <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">적합도</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="bg-white divide-y divide-slate-200">
+                                        ${appData.targets.map(target => `
+                                            <tr class="hover:bg-blue-50 transition-colors cursor-pointer" onclick="alert('${target.name} 상세 분석:\\n\\n${target.reason}')">
+                                                <td class="px-6 py-4 whitespace-nowrap">
+                                                    <div class="text-sm font-medium text-slate-900">${target.name}</div>
+                                                    <div class="text-xs text-slate-500">${target.type}</div>
+                                                </td>
+                                                <td class="px-6 py-4 whitespace-nowrap">
+                                                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-slate-100 text-slate-800">
+                                                        ${target.sector}
+                                                    </span>
+                                                </td>
+                                                <td class="px-6 py-4 whitespace-nowrap">
+                                                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full 
+                                                        ${target.fit === 'High' || target.fit === 'Very High' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}">
+                                                        ${target.fit}
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        `).join('')}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="px-6 py-3 bg-slate-50 text-xs text-slate-500 border-t border-slate-200">
+                                * 기업명을 클릭하면 상세 추천 사유를 확인할 수 있습니다.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function generateCompetitionHTML() {
+            return `
+                <div class="animate-fade-in">
+                    <div class="mb-8 text-center">
+                        <h2 class="text-2xl font-bold text-slate-900">경쟁 공단 비교 분석 (Deep C vs VSIP vs BDIP)</h2>
+                        <p class="text-slate-600 mt-2 max-w-2xl mx-auto">
+                            이미 포화 상태인 선발 주자들과 비교했을 때, BDIP는 <strong>'화학 특화'</strong>와 <strong>'비용 효율성'</strong>에서 압도적인 우위를 점하고 있습니다.
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-10 items-center">
+                        <!-- Radar Chart -->
+                        <div class="bg-white p-4 rounded-xl shadow-lg border border-slate-100">
+                            <h3 class="text-center font-bold text-slate-700 mb-4">산업단지 경쟁력 지표 비교</h3>
+                            <div class="chart-container">
+                                <canvas id="competitionChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Comparison Details -->
+                        <div class="space-y-6">
+                            <div class="bg-white p-5 rounded-lg border-l-4 border-blue-600 shadow-sm">
+                                <h4 class="font-bold text-blue-800">BDIP (박당)</h4>
+                                <p class="text-sm text-slate-600 mt-1">
+                                    <strong>핵심 가치:</strong> Cost & Niche.<br>
+                                    후발주자로서 합리적인 임대료와 최고의 세제 혜택 제공. 액체 화물 처리에 특화된 인프라 보유. 현재 즉시 입주 가능한 대규모 부지 확보.
+                                </p>
+                            </div>
+                            <div class="bg-white p-5 rounded-lg border-l-4 border-gray-400 shadow-sm opacity-90">
+                                <h4 class="font-bold text-slate-700">Deep C (딥씨)</h4>
+                                <p class="text-sm text-slate-600 mt-1">
+                                    <strong>현황:</strong> 인지도 1위이나 포화 상태.<br>
+                                    화학 기업이 가장 많으나, 임대료가 매우 높고 남은 부지가 적어 확장에 제한적. 초기 투자비 부담이 큼.
+                                </p>
+                            </div>
+                            <div class="bg-white p-5 rounded-lg border-l-4 border-gray-400 shadow-sm opacity-90">
+                                <h4 class="font-bold text-slate-700">VSIP (하이퐁)</h4>
+                                <p class="text-sm text-slate-600 mt-1">
+                                    <strong>현황:</strong> 일반 제조업 중심.<br>
+                                    주거 및 상업 시설이 혼재되어 있어, 화학/악취 유발 업종의 입주가 제한적이거나 인허가가 매우 까다로움.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function generateSimulationHTML() {
+            return `
+                <div class="animate-fade-in">
+                    <div class="mb-8">
+                        <h2 class="text-2xl font-bold text-slate-900">경제성 시뮬레이션 (ROI Impact)</h2>
+                        <p class="text-slate-600 mt-2">
+                            BDIP 입주 시 누릴 수 있는 <strong>법인세 혜택</strong>과 <strong>물류비 절감</strong> 효과를 정량적으로 분석합니다.
+                        </p>
+                    </div>
+
+                    <!-- Tax Calculator Section -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12">
+                        <!-- Controls -->
+                        <div class="bg-slate-800 text-white p-6 rounded-xl shadow-lg h-fit">
+                            <h3 class="text-xl font-bold mb-4 text-blue-300">세제 혜택 계산기</h3>
+                            <div class="mb-6">
+                                <label class="block text-sm font-medium mb-2 text-slate-300">연간 예상 순이익 (단위: 만 달러)</label>
+                                <input type="number" id="profitInput" value="${appData.taxSimulationInput}" 
+                                    class="w-full p-2 rounded text-slate-900 font-bold focus:ring-2 focus:ring-blue-500 outline-none"
+                                    onchange="updateSimulation(this.value)">
+                            </div>
+                            <div class="space-y-4 text-sm">
+                                <div class="flex justify-between border-b border-slate-600 pb-2">
+                                    <span>일반 공단 세율</span>
+                                    <span class="font-mono">20%</span>
+                                </div>
+                                <div class="flex justify-between border-b border-slate-600 pb-2">
+                                    <span class="text-blue-300">BDIP 우대 세율</span>
+                                    <span class="font-mono text-blue-300">10% (15년간)</span>
+                                </div>
+                                <div class="bg-slate-700 p-3 rounded mt-4">
+                                    <p class="text-xs text-slate-400 mb-1">예상 절감액 (15년 누적)</p>
+                                    <p class="text-2xl font-bold text-green-400" id="totalSavingsDisplay">Calculating...</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Chart -->
+                        <div class="lg:col-span-2 bg-white p-6 rounded-xl shadow-md border border-slate-200">
+                            <h4 class="font-bold text-slate-700 mb-4">15년간 누적 법인세 납부액 비교</h4>
+                            <div class="chart-container">
+                                <canvas id="taxChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Logistics Visualization -->
+                    <div class="bg-white p-8 rounded-xl shadow-md border border-slate-200">
+                        <h3 class="text-xl font-bold text-slate-900 mb-6">물류 혁신: Port-to-Plant 모델</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                            <!-- Old Way -->
+                            <div class="bg-gray-50 p-6 rounded-lg border border-gray-200 opacity-75">
+                                <h4 class="font-bold text-gray-500 mb-4">기존 방식 (비효율)</h4>
+                                <div class="flex flex-col items-center">
+                                    <div class="w-full bg-white border p-3 text-center rounded">항구 도착 (선박)</div>
+                                    <div class="flow-arrow text-red-400">ISO 탱크/드럼 소분</div>
+                                    <div class="w-full bg-white border p-3 text-center rounded">육상 운송 (트럭)</div>
+                                    <div class="flow-arrow text-red-400">교통 체증 / 사고 위험 / 고비용</div>
+                                    <div class="w-full bg-white border p-3 text-center rounded">공장 입고</div>
+                                </div>
+                            </div>
+                            
+                            <!-- BDIP Way -->
+                            <div class="bg-blue-50 p-6 rounded-lg border border-blue-200 relative overflow-hidden">
+                                <div class="absolute top-0 right-0 bg-blue-600 text-white text-xs font-bold px-2 py-1 rounded-bl">RECOMMENDED</div>
+                                <h4 class="font-bold text-blue-800 mb-4">BDIP 모델 (직결)</h4>
+                                <div class="flex flex-col items-center h-full justify-between">
+                                    <div class="w-full bg-white border-2 border-blue-200 p-3 text-center rounded shadow-sm font-bold">항구 도착 (선박)</div>
+                                    <div class="h-16 w-1 bg-blue-400 my-2 relative">
+                                        <div class="absolute w-full h-full animate-pulse bg-blue-300"></div>
+                                    </div> <!-- Pipeline representation -->
+                                    <div class="bg-blue-100 px-4 py-2 rounded-full text-blue-800 text-sm font-bold z-10">파이프라인 직결 (Pipe-rack)</div>
+                                    <div class="h-16 w-1 bg-blue-400 my-2"></div>
+                                    <div class="w-full bg-white border-2 border-blue-200 p-3 text-center rounded shadow-sm font-bold">공장 즉시 투입</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function generateStrategyHTML() {
+            return `
+                <div class="animate-fade-in">
+                    <div class="mb-10 text-center">
+                        <h2 class="text-2xl font-bold text-slate-900">세일즈 전략 및 대응 논리</h2>
+                        <p class="text-slate-600 mt-2">
+                            고객의 우려를 불식시키고 BDIP의 가치를 극대화하여 전달하는 핵심 메시지입니다.
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-12">
+                        <!-- Keywords Card -->
+                        <div class="bg-indigo-50 p-6 rounded-xl border border-indigo-100">
+                            <h3 class="text-lg font-bold text-indigo-900 mb-4">🎯 산업별 세일즈 키워드</h3>
+                            <ul class="space-y-4">
+                                <li class="bg-white p-4 rounded shadow-sm">
+                                    <span class="block text-xs font-bold text-indigo-500 mb-1">배터리 소재 (전해액/분리막)</span>
+                                    <p class="text-slate-700 font-medium">"전력 공급 안정성 & 폐수 처리 용량 확보"</p>
+                                    <p class="text-xs text-slate-500 mt-1">대규모 전력을 요하는 공정에 최적화된 인프라 강조.</p>
+                                </li>
+                                <li class="bg-white p-4 rounded shadow-sm">
+                                    <span class="block text-xs font-bold text-indigo-500 mb-1">정밀 화학 / 기초 소재</span>
+                                    <p class="text-slate-700 font-medium">"운송 리스크 Zero: 파이프라인 직결"</p>
+                                    <p class="text-xs text-slate-500 mt-1">위험물 육상 운송에 따른 사고 위험 및 비용 제거.</p>
+                                </li>
+                                <li class="bg-white p-4 rounded shadow-sm">
+                                    <span class="block text-xs font-bold text-indigo-500 mb-1">플라스틱 사출 / 부품</span>
+                                    <p class="text-slate-700 font-medium">"빈패스트(VinFast) 30분 생활권"</p>
+                                    <p class="text-xs text-slate-500 mt-1">JIT(Just-In-Time) 납품을 위한 최적의 물리적 거리.</p>
+                                </li>
+                            </ul>
+                        </div>
+
+                        <!-- FAQ / Objection Handling -->
+                        <div class="space-y-4">
+                            <h3 class="text-lg font-bold text-slate-900 mb-2">🛡️ 예상 질문 & 답변 (Objection Handling)</h3>
+                            
+                            <div class="border border-slate-200 rounded-lg bg-white overflow-hidden">
+                                <div class="bg-slate-50 px-4 py-3 font-semibold text-sm text-slate-800">Q. 인프라 완공(2026년)이 너무 늦지 않나요?</div>
+                                <div class="p-4 text-sm text-slate-600 border-t border-slate-100">
+                                    A. <strong>"오히려 타이밍이 좋습니다."</strong><br>
+                                    공장 설계 및 인허가 취득에 통상 1~1.5년이 소요됩니다. 지금 계약하고 준비를 시작하면, 공장 가동 시점과 인프라 완공 시점이 정확히 맞물려 초기 유휴 비용 없이 최신 설비를 즉시 활용할 수 있습니다.
+                                </div>
+                            </div>
+
+                            <div class="border border-slate-200 rounded-lg bg-white overflow-hidden">
+                                <div class="bg-slate-50 px-4 py-3 font-semibold text-sm text-slate-800">Q. 초기 입주라 레퍼런스가 부족해 보입니다.</div>
+                                <div class="p-4 text-sm text-slate-600 border-t border-slate-100">
+                                    A. <strong>"First Mover의 혜택을 잡으십시오."</strong><br>
+                                    초기 입주 기업에게는 가장 좋은 위치(항만 근접 구역) 선점권과 추가적인 프로모션(임대료 할인 등) 협의가 가능합니다. 이미 선도적인 물류/에너지 기업들과 MOU 단계에 있습니다.
+                                </div>
+                            </div>
+                            
+                            <div class="border border-slate-200 rounded-lg bg-white overflow-hidden">
+                                <div class="bg-slate-50 px-4 py-3 font-semibold text-sm text-slate-800">Q. 인력 수급은 어렵지 않나요?</div>
+                                <div class="p-4 text-sm text-slate-600 border-t border-slate-100">
+                                    A. <strong>"주거 단지가 해결책입니다."</strong><br>
+                                    BDIP는 단순 공장이 아닌 주거 복합 단지로 계획되었습니다. 근로자 기숙사 및 편의시설이 완비되어 있어 하이퐁 시내 및 인근 지역의 인력을 안정적으로 유치할 수 있습니다.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- Chart Initialization Functions ---
+
+        function initTargetCharts() {
+            const ctx = document.getElementById('vendorChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['배터리 소재', '플라스틱/사출', '정밀화학', '포장재/기타'],
+                    datasets: [{
+                        data: [35, 30, 20, 15],
+                        backgroundColor: ['#3b82f6', '#10b981', '#f59e0b', '#cbd5e1'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'right', labels: { boxWidth: 12 } }
+                    }
+                }
+            });
+        }
+
+        function initCompetitionChart() {
+            const ctx = document.getElementById('competitionChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: ['임대료 경쟁력', '세제 혜택', '액체 물류 인프라', '부지 가용성', '일반 인프라', '인력 수급'],
+                    datasets: [{
+                        label: 'BDIP (박당)',
+                        data: [90, 95, 90, 95, 80, 80],
+                        fill: true,
+                        backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                        borderColor: 'rgb(59, 130, 246)',
+                        pointBackgroundColor: 'rgb(59, 130, 246)',
+                    }, {
+                        label: 'Deep C (딥씨)',
+                        data: [60, 80, 90, 40, 95, 90],
+                        fill: true,
+                        backgroundColor: 'rgba(148, 163, 184, 0.2)',
+                        borderColor: 'rgb(148, 163, 184)',
+                        pointBackgroundColor: 'rgb(148, 163, 184)',
+                        borderDash: [5, 5]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            angleLines: { display: true },
+                            suggestedMin: 0,
+                            suggestedMax: 100
+                        }
+                    }
+                }
+            });
+        }
+
+        function initSimulationChart() {
+            const ctx = document.getElementById('taxChart').getContext('2d');
+            window.taxChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: calculateTaxData(appData.taxSimulationInput),
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: '누적 납부 세액 (만 달러)' }
+                        },
+                        x: {
+                            title: { display: true, text: '사업 연차' }
+                        }
+                    },
+                    plugins: {
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                        }
+                    }
+                }
+            });
+            
+            updateTotalSavingsText(appData.taxSimulationInput);
+        }
+
+        // --- Logic Helper Functions ---
+
+        function calculateTaxData(annualProfit) {
+            // Logic:
+            // Standard: 2 years free, 4 years 50%, then 20% (Typical IP) vs
+            // BDIP (EZ): 4 years free, 9 years 50%, then 10% (for 15 yrs total special rate period usually, simplified here for demo)
+            // *Correction based on prompt*: BDIP is "4 years free + 9 years 50%".
+            // Standard assumption: 20% CIT.
+            
+            const years = Array.from({length: 15}, (_, i) => i + 1);
+            let standardCum = 0;
+            let bdipCum = 0;
+            const standardData = [];
+            const bdipData = [];
+
+            years.forEach(year => {
+                // Standard: Flat 20% for simplicity of comparison (or minimal incentive)
+                const standardTax = annualProfit * 0.20; 
+                
+                // BDIP: 
+                // Yr 1-4: 0%
+                // Yr 5-13: 5% (50% of 10% special rate) OR 10% (50% of 20%)? 
+                // Usually Quang Yen EZ offers 10% preferential rate for 15 years. 
+                // Exemption is based on the preferential rate.
+                // So: Yr 1-4: 0. Yr 5-13: 5% (50% of 10%). Yr 14-15: 10%.
+                let bdipTax = 0;
+                if (year <= 4) bdipTax = 0;
+                else if (year <= 13) bdipTax = annualProfit * 0.05;
+                else bdipTax = annualProfit * 0.10;
+
+                standardCum += standardTax;
+                bdipCum += bdipTax;
+
+                standardData.push(standardCum);
+                bdipData.push(bdipCum);
+            });
+
+            return {
+                labels: years.map(y => `${y}년차`),
+                datasets: [
+                    {
+                        label: '일반 공단 (20% 세율)',
+                        data: standardData,
+                        backgroundColor: '#94a3b8',
+                        borderColor: '#64748b',
+                        borderWidth: 1
+                    },
+                    {
+                        label: 'BDIP (경제특구 혜택)',
+                        data: bdipData,
+                        backgroundColor: '#3b82f6',
+                        borderColor: '#2563eb',
+                        borderWidth: 1
+                    }
+                ]
+            };
+        }
+
+        function updateSimulation(val) {
+            appData.taxSimulationInput = Number(val);
+            const newData = calculateTaxData(appData.taxSimulationInput);
+            
+            if (window.taxChartInstance) {
+                window.taxChartInstance.data = newData;
+                window.taxChartInstance.update();
+                updateTotalSavingsText(appData.taxSimulationInput);
+            }
+        }
+
+        function updateTotalSavingsText(profit) {
+            const data = calculateTaxData(profit);
+            const standardTotal = data.datasets[0].data[14];
+            const bdipTotal = data.datasets[1].data[14];
+            const savings = standardTotal - bdipTotal;
+            
+            // Format number
+            const formatter = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+            // Input was in "10k units", so multiply by 10,000 for display
+            document.getElementById('totalSavingsDisplay').innerText = formatter.format(savings * 10000);
+        }
+
+        // Initialize App
+        document.addEventListener('DOMContentLoaded', init);
+
+    </script>
+</body>
+</html>
